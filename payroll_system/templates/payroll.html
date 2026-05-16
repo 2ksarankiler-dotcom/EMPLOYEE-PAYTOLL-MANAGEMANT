@@ -1,0 +1,105 @@
+{% extends 'base.html' %}
+{% block page_title %}Payroll Records{% endblock %}
+{% block breadcrumb %}Payroll → Records{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2>Payroll <span>Records</span></h2>
+    <a href="{{ url_for('generate_payroll') }}" class="btn btn-gold">
+        <i class="fas fa-plus"></i> Generate Payroll
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2><i class="fas fa-file-invoice-dollar" style="color:var(--gold);margin-right:8px;"></i>All Payroll Records ({{ records|length }})</h2>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th><th>Employee</th><th>Department</th><th>Month / Year</th>
+                    <th>Gross Salary</th><th>Deductions</th><th>Net Salary</th><th>Generated</th><th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in records %}
+                <tr id="row-{{ r.id }}">
+                    <td style="color:var(--muted);">{{ loop.index }}</td>
+                    <td>
+                        <strong>{{ r.name }}</strong><br>
+                        <small style="color:var(--muted);">{{ r.emp_id }}</small>
+                    </td>
+                    <td><span class="badge badge-info">{{ r.department }}</span></td>
+                    <td><span class="badge badge-gold">{{ r.month }} {{ r.year }}</span></td>
+                    <td>₹{{ "{:,.0f}".format(r.gross_salary) }}</td>
+                    <td style="color:var(--danger);">₹{{ "{:,.0f}".format(r.pf + r.tax + r.other_deduction) }}</td>
+                    <td style="color:var(--gold);font-weight:700;font-size:1rem;">₹{{ "{:,.0f}".format(r.net_salary) }}</td>
+                    <td><small style="color:var(--muted);">{{ r.generated_on }}</small></td>
+                    <td>
+                        <div style="display:flex;gap:6px;">
+                            <a href="{{ url_for('payslip', id=r.id) }}" class="btn btn-outline btn-sm">
+                                <i class="fas fa-print"></i> Payslip
+                            </a>
+                            <!-- Delete button -->
+                            <button type="button" class="btn btn-danger-outline btn-sm"
+                                onclick="confirmDelete({{ r.id }}, '{{ r.name }}', '{{ r.month }} {{ r.year }}')"
+                                title="Delete Record">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="9" style="text-align:center;color:var(--muted);padding:40px;">
+                    <i class="fas fa-inbox" style="font-size:2rem;margin-bottom:12px;display:block;"></i>
+                    No payroll records found. <a href="{{ url_for('generate_payroll') }}" style="color:var(--gold);">Generate now →</a>
+                </td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Confirm Delete Modal -->
+<div id="deleteModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:999;align-items:center;justify-content:center;">
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:14px;padding:32px;max-width:420px;width:90%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,0.6);">
+        <div style="width:56px;height:56px;border-radius:50%;background:rgba(231,76,60,0.15);border:2px solid rgba(231,76,60,0.4);display:flex;align-items:center;justify-content:center;margin:0 auto 18px;">
+            <i class="fas fa-trash" style="color:var(--danger);font-size:1.3rem;"></i>
+        </div>
+        <h3 style="color:var(--text);margin-bottom:8px;font-size:1.1rem;">Delete Payroll Record?</h3>
+        <p id="deleteModalMsg" style="color:var(--muted);font-size:0.88rem;margin-bottom:24px;line-height:1.5;"></p>
+        <div style="display:flex;gap:12px;justify-content:center;">
+            <button onclick="closeModal()" class="btn btn-outline">
+                <i class="fas fa-times"></i> Cancel
+            </button>
+            <form id="deleteForm" method="POST" style="margin:0;">
+                <button type="submit" class="btn btn-danger-outline">
+                    <i class="fas fa-trash"></i> Yes, Delete
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function confirmDelete(id, name, period) {
+    document.getElementById('deleteModalMsg').innerHTML =
+        'You are about to delete the payroll record for<br><strong style="color:var(--gold);">' + name + '</strong><br>' +
+        '<span style="color:var(--muted);">Period: ' + period + '</span><br><br>' +
+        '<small style="color:var(--danger);">This action cannot be undone.</small>';
+    document.getElementById('deleteForm').action = '/payroll/delete/' + id;
+    const modal = document.getElementById('deleteModal');
+    modal.style.display = 'flex';
+}
+
+function closeModal() {
+    document.getElementById('deleteModal').style.display = 'none';
+}
+
+// Close on backdrop click
+document.getElementById('deleteModal').addEventListener('click', function(e) {
+    if (e.target === this) closeModal();
+});
+</script>
+{% endblock %}

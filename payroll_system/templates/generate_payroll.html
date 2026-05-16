@@ -1,0 +1,223 @@
+{% extends 'base.html' %}
+{% block page_title %}Generate Payroll{% endblock %}
+{% block breadcrumb %}Payroll → Generate{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2>Generate <span>Payroll</span></h2>
+    <a href="{{ url_for('payroll') }}" class="btn btn-outline">
+        <i class="fas fa-list"></i> View Records
+    </a>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 380px;gap:24px;align-items:start;">
+    <div class="card">
+        <div class="card-header">
+            <h2><i class="fas fa-calculator" style="color:var(--gold);margin-right:8px;"></i>Payroll Calculation</h2>
+        </div>
+
+        <!-- Already paid warning box -->
+        <div id="duplicateWarning" style="display:none;background:rgba(231,76,60,0.1);border:1px solid rgba(231,76,60,0.4);border-radius:8px;padding:14px;margin-bottom:18px;">
+            <i class="fas fa-exclamation-triangle" style="color:var(--danger);margin-right:8px;"></i>
+            <strong style="color:var(--danger);">Already Generated!</strong>
+            <span id="duplicateMsg" style="color:#ccc;font-size:0.88rem;margin-left:6px;"></span>
+        </div>
+
+        <!-- Already paid months for selected employee -->
+        <div id="paidMonthsBox" style="display:none;margin-bottom:18px;padding:14px;background:var(--card2);border-radius:8px;border:1px solid var(--border);">
+            <div style="font-size:0.68rem;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px;">
+                <i class="fas fa-check-circle" style="color:var(--success);margin-right:6px;"></i>Already Paid Months
+            </div>
+            <div id="paidMonthsList" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+        </div>
+
+        <form method="POST" id="payrollForm" onsubmit="return checkDuplicate()">
+            <div class="form-grid">
+                <div class="form-group full">
+                    <label>Select Employee *</label>
+                    <select name="emp_id" id="empSelect" required onchange="fetchEmployee(this.value)">
+                        <option value="">-- Choose Employee --</option>
+                        {% for e in employees %}
+                        <option value="{{ e.emp_id }}">{{ e.emp_id }} - {{ e.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Month *</label>
+                    <select name="month" id="monthSelect" required onchange="checkLive()">
+                        {% for m in months %}
+                        <option value="{{ m }}">{{ m }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Year *</label>
+                    <select name="year" id="yearSelect" required onchange="checkLive()">
+                        {% for y in range(current_year, current_year-4, -1) %}
+                        <option value="{{ y }}" {% if y==current_year %}selected{% endif %}>{{ y }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Other Allowance (₹)</label>
+                    <input type="number" name="other_allowance" value="0" min="0" onchange="updatePreview()">
+                </div>
+                <div class="form-group">
+                    <label>Other Deduction (₹)</label>
+                    <input type="number" name="other_deduction" value="0" min="0" onchange="updatePreview()">
+                </div>
+            </div>
+            <hr class="section-divider">
+            <div style="display:flex;gap:12px;align-items:center;">
+                <button type="submit" class="btn btn-gold" id="submitBtn">
+                    <i class="fas fa-check-circle"></i> Generate & Save
+                </button>
+                <a href="{{ url_for('payroll') }}" class="btn btn-outline">Cancel</a>
+                <span id="submitHint" style="font-size:0.78rem;color:var(--muted);"></span>
+            </div>
+        </form>
+    </div>
+
+    <!-- Preview Panel -->
+    <div class="card" id="previewPanel">
+        <div class="card-header">
+            <h2><i class="fas fa-eye" style="color:var(--gold);margin-right:8px;"></i>Salary Preview</h2>
+        </div>
+        <div id="empInfo" style="margin-bottom:16px;padding:14px;background:var(--card2);border-radius:8px;display:none;">
+            <div style="font-size:0.7rem;color:var(--muted);letter-spacing:1px;">EMPLOYEE</div>
+            <div id="empName" style="font-weight:700;color:var(--gold);margin-top:4px;"></div>
+            <div id="empDept" style="font-size:0.8rem;color:var(--muted);"></div>
+        </div>
+        <div style="margin-bottom:12px;">
+            <div style="font-size:0.7rem;color:var(--muted);letter-spacing:2px;margin-bottom:8px;">EARNINGS</div>
+            <div class="salary-row"><span>Basic Salary</span><span id="prev-basic">₹0</span></div>
+            <div class="salary-row"><span>HRA (40%)</span><span id="prev-hra">₹0</span></div>
+            <div class="salary-row"><span>DA (20%)</span><span id="prev-da">₹0</span></div>
+            <div class="salary-row"><span>Other Allowance</span><span id="prev-allow">₹0</span></div>
+            <div class="salary-total"><span>Gross Salary</span><span id="prev-gross">₹0</span></div>
+        </div>
+        <hr class="section-divider" style="margin:8px 0;">
+        <div>
+            <div style="font-size:0.7rem;color:var(--muted);letter-spacing:2px;margin-bottom:8px;">DEDUCTIONS</div>
+            <div class="salary-row"><span>PF (12%)</span><span style="color:var(--danger);" id="prev-pf">₹0</span></div>
+            <div class="salary-row"><span>Income Tax (10%)</span><span style="color:var(--danger);" id="prev-tax">₹0</span></div>
+            <div class="salary-row"><span>Other Deduction</span><span style="color:var(--danger);" id="prev-ded">₹0</span></div>
+        </div>
+        <hr class="section-divider" style="margin:8px 0;">
+        <div style="background:var(--gold-glow);border:1px solid var(--gold);border-radius:8px;padding:16px;text-align:center;">
+            <div style="font-size:0.7rem;color:var(--muted);letter-spacing:2px;">NET SALARY</div>
+            <div id="prev-net" style="font-size:1.8rem;font-weight:900;color:var(--gold2);margin-top:4px;">₹0</div>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentBasic = 0;
+let paidRecords = []; // [{month, year}] for current employee
+
+function fmt(n) {
+    return '₹' + Number(n).toLocaleString('en-IN', {maximumFractionDigits:0});
+}
+
+async function fetchEmployee(empId) {
+    if (!empId) {
+        currentBasic = 0;
+        paidRecords = [];
+        updatePreview();
+        document.getElementById('paidMonthsBox').style.display = 'none';
+        document.getElementById('duplicateWarning').style.display = 'none';
+        return;
+    }
+    const res = await fetch('/api/employee/' + empId);
+    const data = await res.json();
+    if (data.basic_salary) {
+        currentBasic = data.basic_salary;
+        document.getElementById('empInfo').style.display = 'block';
+        document.getElementById('empName').textContent = data.name;
+        document.getElementById('empDept').textContent = data.designation + ' · ' + data.department;
+        updatePreview();
+    }
+    // Fetch paid months for this employee
+    const res2 = await fetch('/api/payroll_months/' + empId);
+    const data2 = await res2.json();
+    paidRecords = data2.paid || [];
+    renderPaidMonths();
+    checkLive();
+}
+
+function renderPaidMonths() {
+    const box = document.getElementById('paidMonthsBox');
+    const list = document.getElementById('paidMonthsList');
+    if (!paidRecords.length) { box.style.display = 'none'; return; }
+    box.style.display = 'block';
+    list.innerHTML = '';
+    paidRecords.forEach(function(r) {
+        const span = document.createElement('span');
+        span.style.cssText = 'background:rgba(46,204,113,0.12);border:1px solid rgba(46,204,113,0.3);color:#2ecc71;padding:3px 12px;border-radius:20px;font-size:0.75rem;font-weight:600;';
+        span.innerHTML = '<i class="fas fa-check" style="margin-right:4px;font-size:0.65rem;"></i>' + r.month + ' ' + r.year;
+        list.appendChild(span);
+    });
+}
+
+function checkLive() {
+    const month = document.getElementById('monthSelect').value;
+    const year = document.getElementById('yearSelect').value;
+    const btn = document.getElementById('submitBtn');
+    const warn = document.getElementById('duplicateWarning');
+    const hint = document.getElementById('submitHint');
+
+    const isDuplicate = paidRecords.some(function(r) {
+        return r.month === month && String(r.year) === String(year);
+    });
+
+    if (isDuplicate) {
+        warn.style.display = 'block';
+        document.getElementById('duplicateMsg').textContent =
+            month + ' ' + year + ' payroll already generated for this employee.';
+        btn.disabled = true;
+        btn.style.opacity = '0.4';
+        btn.style.cursor = 'not-allowed';
+        hint.textContent = '⛔ Cannot generate duplicate payroll';
+        hint.style.color = 'var(--danger)';
+    } else {
+        warn.style.display = 'none';
+        btn.disabled = false;
+        btn.style.opacity = '1';
+        btn.style.cursor = 'pointer';
+        hint.textContent = '';
+    }
+}
+
+function checkDuplicate() {
+    const month = document.getElementById('monthSelect').value;
+    const year = document.getElementById('yearSelect').value;
+    const isDuplicate = paidRecords.some(function(r) {
+        return r.month === month && String(r.year) === String(year);
+    });
+    if (isDuplicate) {
+        alert('⛔ ' + month + ' ' + year + ' payroll already generated! Duplicate not allowed.');
+        return false;
+    }
+    return true;
+}
+
+function updatePreview() {
+    const b = currentBasic;
+    const hra = b * 0.40, da = b * 0.20;
+    const allow = parseFloat(document.querySelector('[name=other_allowance]').value) || 0;
+    const pf = b * 0.12, tax = b * 0.10;
+    const ded = parseFloat(document.querySelector('[name=other_deduction]').value) || 0;
+    const gross = b + hra + da + allow;
+    const net = gross - pf - tax - ded;
+    document.getElementById('prev-basic').textContent = fmt(b);
+    document.getElementById('prev-hra').textContent = fmt(hra);
+    document.getElementById('prev-da').textContent = fmt(da);
+    document.getElementById('prev-allow').textContent = fmt(allow);
+    document.getElementById('prev-gross').textContent = fmt(gross);
+    document.getElementById('prev-pf').textContent = fmt(pf);
+    document.getElementById('prev-tax').textContent = fmt(tax);
+    document.getElementById('prev-ded').textContent = fmt(ded);
+    document.getElementById('prev-net').textContent = fmt(net);
+}
+</script>
+{% endblock %}

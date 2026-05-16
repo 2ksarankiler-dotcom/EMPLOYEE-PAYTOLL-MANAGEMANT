@@ -1,0 +1,219 @@
+{% extends 'base.html' %}
+{% block page_title %}Employee Details{% endblock %}
+{% block breadcrumb %}Employees → {{ emp.name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2>Employee <span>Profile</span></h2>
+    <div style="display:flex;gap:10px;">
+        <a href="{{ url_for('edit_employee', id=emp.id) }}" class="btn btn-gold">
+            <i class="fas fa-edit"></i> Edit Employee
+        </a>
+        <a href="{{ url_for('generate_payroll') }}" class="btn btn-outline">
+            <i class="fas fa-calculator"></i> Generate Payroll
+        </a>
+        <a href="{{ url_for('employees') }}" class="btn btn-outline">
+            <i class="fas fa-arrow-left"></i> Back
+        </a>
+    </div>
+</div>
+
+<div style="display:grid;grid-template-columns:320px 1fr;gap:24px;align-items:start;">
+
+    <!-- LEFT: Profile Card -->
+    <div>
+        <div class="card" style="text-align:center;margin-bottom:20px;">
+            <!-- Photo -->
+            <div style="margin-bottom:20px;">
+                {% if emp.photo %}
+                <img src="{{ url_for('static', filename='photos/' + emp.photo) }}"
+                    alt="{{ emp.name }}"
+                    style="width:140px;height:140px;border-radius:50%;object-fit:cover;
+                           border:3px solid var(--gold);box-shadow:0 0 24px var(--gold-glow);">
+                {% else %}
+                <div style="width:140px;height:140px;border-radius:50%;
+                            background:var(--card2);border:3px solid var(--gold);
+                            display:flex;align-items:center;justify-content:center;
+                            margin:0 auto;box-shadow:0 0 24px var(--gold-glow);">
+                    <i class="fas fa-user" style="font-size:3.5rem;color:var(--muted);"></i>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Name & Title -->
+            <h2 style="font-size:1.3rem;font-weight:700;color:var(--text);margin-bottom:4px;">{{ emp.name }}</h2>
+            <p style="color:var(--gold);font-size:0.85rem;margin-bottom:4px;">{{ emp.designation }}</p>
+            <p style="color:var(--muted);font-size:0.78rem;margin-bottom:16px;">{{ emp.department }}</p>
+
+            <!-- Status Badge -->
+            {% if emp.status == 'Active' %}
+            <span class="badge badge-success" style="padding:6px 18px;font-size:0.78rem;">
+                <i class="fas fa-circle" style="font-size:0.5rem;margin-right:5px;"></i>Active
+            </span>
+            {% else %}
+            <span class="badge badge-danger" style="padding:6px 18px;font-size:0.78rem;">Inactive</span>
+            {% endif %}
+
+            <hr class="section-divider">
+
+            <!-- Emp ID -->
+            <div style="background:var(--card2);border:1px solid var(--gold);border-radius:8px;padding:12px;margin-bottom:8px;">
+                <div style="font-size:0.6rem;letter-spacing:2px;color:var(--muted);">EMPLOYEE ID</div>
+                <div style="font-size:1.2rem;font-weight:800;color:var(--gold);letter-spacing:2px;margin-top:3px;">{{ emp.emp_id }}</div>
+            </div>
+
+            <!-- Salary card -->
+            <div style="background:var(--gold-glow);border:1px solid var(--gold);border-radius:8px;padding:12px;">
+                <div style="font-size:0.6rem;letter-spacing:2px;color:var(--muted);">BASIC SALARY</div>
+                <div style="font-size:1.4rem;font-weight:800;color:var(--gold2);margin-top:3px;">
+                    ₹{{ "{:,.0f}".format(emp.basic_salary) }}
+                </div>
+                <div style="font-size:0.65rem;color:var(--muted);margin-top:2px;">Per Month</div>
+            </div>
+        </div>
+
+        <!-- Quick Salary Breakdown -->
+        <div class="card">
+            <div class="card-header">
+                <h2 style="font-size:0.85rem;"><i class="fas fa-chart-pie" style="color:var(--gold);margin-right:6px;"></i>Salary Breakdown</h2>
+            </div>
+            {% set b = emp.basic_salary %}
+            <div class="salary-row"><span style="font-size:0.82rem;">Basic</span><span style="font-size:0.82rem;">₹{{ "{:,.0f}".format(b) }}</span></div>
+            <div class="salary-row"><span style="font-size:0.82rem;">HRA (40%)</span><span style="font-size:0.82rem;color:var(--success);">₹{{ "{:,.0f}".format(b*0.4) }}</span></div>
+            <div class="salary-row"><span style="font-size:0.82rem;">DA (20%)</span><span style="font-size:0.82rem;color:var(--success);">₹{{ "{:,.0f}".format(b*0.2) }}</span></div>
+            <div class="salary-row"><span style="font-size:0.82rem;">PF (12%)</span><span style="font-size:0.82rem;color:var(--danger);">-₹{{ "{:,.0f}".format(b*0.12) }}</span></div>
+            <div class="salary-row"><span style="font-size:0.82rem;">Tax (10%)</span><span style="font-size:0.82rem;color:var(--danger);">-₹{{ "{:,.0f}".format(b*0.1) }}</span></div>
+            <div style="margin-top:12px;padding:10px;background:var(--gold-glow);border-radius:6px;display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:0.8rem;color:var(--muted);">Est. Net</span>
+                <span style="font-weight:700;color:var(--gold2);">₹{{ "{:,.0f}".format(b*1.6 - b*0.22) }}</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- RIGHT: Details -->
+    <div style="display:flex;flex-direction:column;gap:20px;">
+
+        <!-- Personal Info -->
+        <div class="card">
+            <div class="card-header">
+                <h2><i class="fas fa-user-circle" style="color:var(--gold);margin-right:8px;"></i>Personal Information</h2>
+                <span class="badge badge-gold">Profile</span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0;">
+                {% set fields = [
+                    ('fas fa-envelope','Email', emp.email or '—'),
+                    ('fas fa-phone','Phone', emp.phone or '—'),
+                    ('fas fa-venus-mars','Gender', emp.gender or '—'),
+                    ('fas fa-birthday-cake','Date of Birth', emp.dob or '—'),
+                    ('fas fa-tint','Blood Group', emp.blood_group or '—'),
+                    ('fas fa-calendar-check','Joining Date', emp.join_date or '—'),
+                    ('fas fa-phone-alt','Emergency Contact', emp.emergency_contact or '—'),
+                    ('fas fa-building','Department', emp.department),
+                ] %}
+                {% for icon, label, value in fields %}
+                <div style="padding:14px 16px;border-bottom:1px solid var(--border);border-right:1px solid var(--border);">
+                    <div style="font-size:0.65rem;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase;margin-bottom:5px;">
+                        <i class="fas {{ icon }} fa-{{ icon }}" style="margin-right:5px;color:var(--gold);"></i>
+                        <i class="{{ icon }}" style="margin-right:5px;color:var(--gold);"></i>{{ label }}
+                    </div>
+                    <div style="font-size:0.9rem;font-weight:500;">{{ value }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            {% if emp.address %}
+            <div style="padding:14px 16px;border-top:1px solid var(--border);">
+                <div style="font-size:0.65rem;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase;margin-bottom:5px;">
+                    <i class="fas fa-map-marker-alt" style="margin-right:5px;color:var(--gold);"></i>Address
+                </div>
+                <div style="font-size:0.9rem;">{{ emp.address }}</div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Payroll History -->
+        <div class="card">
+            <div class="card-header">
+                <h2><i class="fas fa-history" style="color:var(--gold);margin-right:8px;"></i>Payroll History</h2>
+                <span style="font-size:0.75rem;color:var(--muted);">{{ payrolls|length }} records</span>
+            </div>
+            {% if payrolls %}
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Month / Year</th>
+                            <th>Basic</th>
+                            <th>Gross</th>
+                            <th>Deductions</th>
+                            <th>Net Salary</th>
+                            <th>Date</th>
+                            <th>Slip</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in payrolls %}
+                        <tr>
+                            <td><strong>{{ p.month }}</strong> <span style="color:var(--muted);">{{ p.year }}</span></td>
+                            <td>₹{{ "{:,.0f}".format(p.basic) }}</td>
+                            <td>₹{{ "{:,.0f}".format(p.gross_salary) }}</td>
+                            <td style="color:var(--danger);">₹{{ "{:,.0f}".format(p.pf + p.tax + p.other_deduction) }}</td>
+                            <td style="color:var(--gold);font-weight:700;">₹{{ "{:,.0f}".format(p.net_salary) }}</td>
+                            <td style="font-size:0.78rem;color:var(--muted);">{{ p.generated_on }}</td>
+                            <td>
+                                <a href="{{ url_for('payslip', id=p.id) }}" class="btn btn-outline btn-sm">
+                                    <i class="fas fa-print"></i>
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <!-- Total summary -->
+            <div style="margin-top:16px;padding:14px;background:var(--card2);border-radius:8px;display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:0.8rem;color:var(--muted);">Total Disbursed ({{ payrolls|length }} months)</span>
+                <span style="font-size:1.1rem;font-weight:700;color:var(--gold2);">
+                    ₹{{ "{:,.0f}".format(payrolls | sum(attribute='net_salary')) }}
+                </span>
+            </div>
+            {% else %}
+            <div style="text-align:center;padding:40px;color:var(--muted);">
+                <i class="fas fa-inbox" style="font-size:2.5rem;margin-bottom:12px;display:block;color:var(--border);"></i>
+                <p>No payroll records yet for this employee.</p>
+                <a href="{{ url_for('generate_payroll') }}" class="btn btn-gold" style="margin-top:12px;">
+                    <i class="fas fa-calculator"></i> Generate First Payroll
+                </a>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Actions -->
+        <div class="card">
+            <div class="card-header">
+                <h2><i class="fas fa-cog" style="color:var(--gold);margin-right:8px;"></i>Actions</h2>
+            </div>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;">
+                <a href="{{ url_for('edit_employee', id=emp.id) }}" class="btn btn-gold">
+                    <i class="fas fa-edit"></i> Edit Details
+                </a>
+                <a href="{{ url_for('generate_payroll') }}" class="btn btn-outline">
+                    <i class="fas fa-calculator"></i> Generate Payroll
+                </a>
+                <a href="{{ url_for('payroll') }}" class="btn btn-outline">
+                    <i class="fas fa-file-invoice"></i> View All Payrolls
+                </a>
+                <a href="{{ url_for('delete_employee', id=emp.id) }}"
+                   onclick="return confirm('Are you sure you want to delete {{ emp.name }}?')"
+                   class="btn btn-danger-outline">
+                    <i class="fas fa-trash"></i> Delete Employee
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.salary-row { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border); font-size:0.85rem; }
+.salary-row:last-child { border:none; }
+</style>
+{% endblock %}
